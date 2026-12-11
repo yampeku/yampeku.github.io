@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b5cad'/%3E%3Cpath d='M3 3h4v4H3zm6 0h4v4H9zM3 9h4v4H3zm6 3h4v3H9z' fill='white'/%3E%3C/svg%3E">
+<title>SHC2 openEHR · QR test bench</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --panel: #ffffff;
+    --ink: #1f2328;
+    --muted: #57606a;
+    --line: #d8dee4;
+    --accent: #0b5cad;
+    --accent-ink: #ffffff;
+    --positive-bg: #d1e7dd; --positive-line: #badbcc; --positive-ink: #0f5132;
+    --neutral-bg: #e2e3e5; --neutral-line: #d3d6d8; --neutral-ink: #41464b;
+    --caution-bg: #fff3cd; --caution-line: #ffecb5; --caution-ink: #664d03;
+    --loud-bg: #f8d7da; --loud-line: #f5c2c7; --loud-ink: #842029;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9da7b3;
+      --line: #30363d; --accent: #58a6ff; --accent-ink: #0d1117;
+      --positive-bg: #0f2a20; --positive-line: #1f5138; --positive-ink: #9be9bf;
+      --neutral-bg: #21262d; --neutral-line: #30363d; --neutral-ink: #c9d1d9;
+      --caution-bg: #2d2410; --caution-line: #5a4a1c; --caution-ink: #f2d17a;
+      --loud-bg: #3a1419; --loud-line: #6e2a33; --loud-ink: #ffb3bc;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  header {
+    max-width: 1180px; margin: 0 auto; padding: 2rem 1.25rem 1rem;
+  }
+  .eyebrow { color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .75rem; }
+  h1 { margin: .25rem 0 .4rem; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+  header p { margin: 0; color: var(--muted); max-width: 900px; }
+  .badges { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .9rem; }
+  .badge {
+    border: 1px solid var(--line); border-radius: 999px; padding: .15rem .6rem;
+    font-family: var(--mono); font-size: .78rem; color: var(--muted); background: var(--panel);
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 1.1rem 1.2rem; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .selector { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 1rem 0; }
+  .selector label { display: grid; gap: .3rem; font-weight: 650; }
+  select {
+    min-width: min(560px, 90vw); padding: .55rem .7rem; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit;
+  }
+  .summary { color: var(--muted); font-size: .92rem; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1rem; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+  .panel h3 { margin: 1.2rem 0 .5rem; font-size: 1rem; }
+  .qr-stage {
+    display: grid; place-items: center; padding: .8rem; border-radius: 12px;
+    background: #fff; border: 1px solid var(--line); min-height: 280px;
+  }
+  #qrCanvas { width: 100%; max-width: 620px; height: auto; image-rendering: pixelated; }
+  .fallback {
+    border: 1px dashed var(--caution-line); background: var(--caution-bg); color: var(--caution-ink);
+    padding: 1rem; border-radius: 12px; font-size: .95rem;
+  }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem .9rem; margin: .9rem 0; }
+  .stats div { border-top: 1px solid var(--line); padding-top: .4rem; }
+  .stats dt { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+  .stats dd { margin: .1rem 0 0; font-family: var(--mono); font-size: .9rem; }
+  .actions, .scanner { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+  button, .file-label {
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 9px; padding: .55rem .8rem; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .file-label { display: inline-block; }
+  #video { width: 100%; max-width: 420px; margin-top: .75rem; border-radius: 12px; background: #000; }
+  .status { color: var(--muted); font-size: .9rem; min-height: 1.3em; margin: .7rem 0 0; }
+  details { margin-top: .8rem; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  pre {
+    font-family: var(--mono); font-size: .8rem; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 9px; padding: .75rem;
+    overflow: auto; max-height: 340px; white-space: pre-wrap; word-break: break-word;
+  }
+  .banner { border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; margin-bottom: .8rem; }
+  .banner strong { display: block; font-size: 1.02rem; }
+  .banner span { color: inherit; opacity: .9; font-size: .88rem; }
+  .trust-positive { background: var(--positive-bg); border-color: var(--positive-line); color: var(--positive-ink); }
+  .trust-neutral { background: var(--neutral-bg); border-color: var(--neutral-line); color: var(--neutral-ink); }
+  .trust-caution { background: var(--caution-bg); border-color: var(--caution-line); color: var(--caution-ink); }
+  .trust-loud { background: var(--loud-bg); border-color: var(--loud-line); color: var(--loud-ink); }
+  .warning { margin: .3rem 0; font-weight: 650; }
+  table { border-collapse: collapse; width: 100%; margin: .4rem 0 .8rem; font-size: .9rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: .42rem .5rem; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; }
+  td code { font-family: var(--mono); font-size: .8rem; }
+  table.clinical td:first-child { font-weight: 650; }
+  .muted { color: var(--muted); }
+  .note ol { margin: .4rem 0 0; padding-left: 1.2rem; }
+  .note li { margin: .3rem 0; }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem 2rem; color: var(--muted); font-size: .82rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">SHC2 lab · openEHR native profile</div>
+  <h1>QR test bench</h1>
+  <p id="introText">
+    Una tarjeta openEHR firmada se convierte en QR, se escanea (canvas, cámara o imagen)
+    y se envía al lector Python. El lector verifica la autenticación, resuelve el bundle
+    de plantilla y reconstruye la composición canónica. Sin FHIR.
+  </p>
+  <div class="badges">
+    <span class="badge">ES384</span>
+    <span class="badge">ML-DSA-65</span>
+    <span class="badge">hash-listed</span>
+    <span class="badge">OPT-driven codec</span>
+    <span class="badge" id="modeBadge">local-only</span>
+  </div>
+</header>
+<main>
+  <section class="panel selector">
+    <label for="cardSelect">Tarjeta de prueba
+      <select id="cardSelect"></select>
+    </label>
+    <div class="summary" id="cardSummary">Cargando tarjetas…</div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Tarjeta y QR</h2>
+      <div id="qrStage" class="qr-stage"><canvas id="qrCanvas"></canvas></div>
+      <div id="qrFallback" class="fallback" hidden>
+        Esta tarjeta no cabe en un QR único (firma ML-DSA-65 de 3.309 B). Usa el enlace
+        o el botón «Leer sin QR».
+      </div>
+      <dl class="stats" id="qrStats"></dl>
+      <div class="actions">
+        <button id="scanCanvasBtn" class="primary">Escanear el QR mostrado</button>
+        <button id="readDirectBtn">Leer sin QR</button>
+        <button id="copyLinkBtn">Copiar enlace</button>
+      </div>
+      <div class="scanner">
+        <button id="cameraBtn">Abrir cámara</button>
+        <button id="stopCameraBtn" hidden>Detener</button>
+        <label class="file-label">Subir imagen QR<input id="fileInput" type="file" accept="image/*" hidden></label>
+      </div>
+      <video id="video" playsinline muted hidden></video>
+      <p class="status" id="scanStatus"></p>
+      <details>
+        <summary>Texto QR y enlace</summary>
+        <pre id="qrText"></pre>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Resultado del lector</h2>
+      <div id="resultPlaceholder" class="muted">
+        Escanea el QR o usa «Leer sin QR» para ejecutar el lector.
+      </div>
+      <div id="result" hidden>
+        <div id="trustBanner" class="banner"></div>
+        <div id="warnings"></div>
+        <table id="metaTable"></table>
+        <h3>Datos clínicos</h3>
+        <table class="clinical" id="elementsTable">
+          <thead><tr><th>Nombre</th><th>Node</th><th>Valor</th><th>Tipo</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="opaqueNote" class="muted" hidden></p>
+        <details>
+          <summary>JSON canónico openEHR</summary>
+          <pre id="rawJson"></pre>
+        </details>
+        <details>
+          <summary>Detalles de autenticación</summary>
+          <pre id="authDetails"></pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel note" style="margin-top:1rem">
+    <h2>Cómo funciona</h2>
+    <ol>
+      <li id="buildStep">El servidor Python construye una tarjeta CatSalut/KDS con el codec nativo y la firma con ES384 o ML-DSA-65.</li>
+      <li>Esta página recibe la tarjeta y genera el QR en el navegador con <code>qrcode-generator</code>, usando prefijo de visor + dígitos numéricos.</li>
+      <li>El botón «Escanear el QR mostrado» dibuja el canvas y lo decodifica con <code>jsQR</code>; también puedes usar la cámara o subir una imagen.</li>
+      <li id="readStep">El texto escaneado se envía a <code>/api/read</code>; el lector Python verifica check, auth, plantilla y decodifica la composición openEHR.</li>
+      <li>Si abres esta página con un fragmento <code>#shc2:/…</code> (por ejemplo, escaneando el QR con la cámara del móvil), se lee automáticamente.</li>
+    </ol>
+    <p class="muted" id="mobileNote">
+      El QR contiene la URL de este visor con el fragmento. Para usarlo desde un móvil,
+      arranca el servidor con <code>--host 0.0.0.0</code> y abre la página con la IP LAN del equipo.
+    </p>
+  </section>
+</main>
+<footer id="footerText">
+  PoC local · los datos son sintéticos · librerías QR: qrcode-generator (MIT) y jsQR (Apache-2.0).
+</footer>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script>
+(() => {
+  "use strict";
+  const STATIC_MODE = true;
+  const $ = (id) => document.getElementById(id);
+  const state = { cards: [], current: null, cameraStream: null, cameraTimer: null, staticMode: STATIC_MODE };
+
+  function text(value) { return value == null ? "" : String(value); }
+
+  function viewerBase() {
+    return `${location.origin}${location.pathname}`;
+  }
+
+  function applyMode() {
+    if (!STATIC_MODE) return;
+    document.title = "SHC2 openEHR · demo estática";
+    $("introText").textContent =
+      "Demo estática: las cinco tarjetas se generaron en el proyecto local con el codec " +
+      "nativo openEHR y firmas ES384/ML-DSA-65. Esta página genera y escanea el QR en el " +
+      "navegador, pero muestra resultados precalculados por el lector Python; no ejecuta " +
+      "el lector en el servidor.";
+    $("modeBadge").textContent = "demo estática";
+    $("buildStep").textContent =
+      "Las tarjetas se generaron en el proyecto local con el codec nativo y firmas ES384/ML-DSA-65; " +
+      "esta demo publica solo el resultado estático.";
+    $("readStep").innerHTML =
+      "El texto escaneado se compara con las tarjetas demo; el resultado se precalculó con el " +
+      "lector Python (check, auth, plantilla y composición openEHR). Las tarjetas desconocidas " +
+      "se rechazan: para leer tarjetas arbitrarias hace falta el servidor local.";
+    $("mobileNote").textContent =
+      "El QR contiene la URL de esta página con el fragmento #shc2:/. En GitHub Pages la cámara " +
+      "funciona porque hay HTTPS; también puedes subir una imagen o escanear con la cámara del móvil " +
+      "para abrir la URL.";
+    $("footerText").textContent =
+      "Demo estática · datos sintéticos · resultados precalculados con el lector Python · " +
+      "librerías QR: qrcode-generator (MIT) y jsQR (Apache-2.0).";
+  }
+
+  function el(tag, className, content) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content != null) node.textContent = content;
+    return node;
+  }
+
+  function tableRows(table, rows, head) {
+    table.replaceChildren();
+    if (head) {
+      const thead = document.createElement("thead");
+      const tr = document.createElement("tr");
+      for (const label of head) tr.append(el("th", null, label));
+      thead.append(tr); table.append(thead);
+    }
+    const tbody = document.createElement("tbody");
+    for (const row of rows) {
+      const tr = document.createElement("tr");
+      for (const cell of row) {
+        const td = document.createElement("td");
+        if (cell && typeof cell === "object" && cell.code) {
+          td.append(el("code", null, text(cell.code)));
+        } else {
+          td.textContent = text(cell);
+        }
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    table.append(tbody);
+  }
+
+  async function getJson(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    return response.json();
+  }
+
+  function staticCardFor(body) {
+    if (typeof body.card_hex === "string") {
+      return state.cards.find((card) => card.card_hex === body.card_hex) || null;
+    }
+    if (typeof body.text === "string") {
+      const marker = "shc2:/";
+      const at = body.text.indexOf(marker);
+      if (at < 0) return null;
+      const candidate = body.text.slice(at);
+      return state.cards.find(
+        (card) => card.qr_text === candidate || card.link_text === candidate,
+      ) || null;
+    }
+    return null;
+  }
+
+  async function postRead(body) {
+    if (state.staticMode) {
+      const card = staticCardFor(body);
+      if (!card || !card.read) {
+        renderRefusal(
+          "Esta demo estática solo lee las cinco tarjetas incluidas. " +
+          "Para leer tarjetas arbitrarias, ejecuta el servidor local del proyecto.",
+        );
+        return;
+      }
+      renderResult(card.read);
+      return;
+    }
+    const response = await fetch("/api/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({ error: "invalid JSON response" }));
+    if (!response.ok) {
+      if (data.refused) {
+        renderRefusal(data.error || "Refused");
+        return;
+      }
+      throw new Error(data.error || `${response.status}`);
+    }
+    renderResult(data);
+  }
+
+  function digitsOf(qrText) {
+    const marker = "shc2:/";
+    const at = qrText.indexOf(marker);
+    return at >= 0 ? qrText.slice(at + marker.length) : qrText;
+  }
+
+  function qrTextFor(card) {
+    return `${viewerBase()}#${card.qr_text}`;
+  }
+
+  function buildQr(prefix, digits, hint) {
+    const versions = [0, hint || 0, 20, 25, 30, 35, 40];
+    let lastError = null;
+    for (const version of versions) {
+      if (version === 0 && versions.filter(v => v === 0).length > 1) continue;
+      try {
+        const qr = qrcode(version, "L");
+        qr.addData(prefix, "Byte");
+        qr.addData(digits, "Numeric");
+        qr.make();
+        return qr;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("QR build failed");
+  }
+
+  function drawQr(card) {
+    const canvas = $("qrCanvas");
+    const stage = $("qrStage");
+    const fallback = $("qrFallback");
+    if (!card.fits_qr) {
+      stage.hidden = true;
+      fallback.hidden = false;
+      $("scanCanvasBtn").disabled = true;
+      return null;
+    }
+    stage.hidden = false;
+    fallback.hidden = true;
+    $("scanCanvasBtn").disabled = false;
+    const prefix = `${viewerBase()}#shc2:/`;
+    const digits = digitsOf(card.qr_text);
+    const hint = Math.max(card.qr_version_viewer || 0, card.qr_version || 0);
+    const qr = buildQr(prefix, digits, hint);
+    const count = qr.getModuleCount();
+    const quiet = 4;
+    const scale = Math.max(2, Math.floor(720 / (count + quiet * 2)));
+    const size = (count + quiet * 2) * scale;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#000000";
+    for (let row = 0; row < count; row += 1) {
+      for (let col = 0; col < count; col += 1) {
+        if (qr.isDark(row, col)) {
+          ctx.fillRect((col + quiet) * scale, (row + quiet) * scale, scale, scale);
+        }
+      }
+    }
+    const version = Math.round((count - 17) / 4);
+    const stats = $("qrStats");
+    stats.replaceChildren();
+    const items = [
+      ["Tarjeta", `${card.card_bytes} B`],
+      ["QR", `V${version}-L · ${count}×${count}`],
+      ["Dígitos", Intl.NumberFormat("es-ES").format(digits.length)],
+      ["Auth", card.auth_kind],
+      ["Trust esperado", `${card.trust.toUpperCase()} · ${card.label}`],
+      ["Plantilla", card.template || "—"],
+    ];
+    for (const [key, value] of items) {
+      const wrap = document.createElement("div");
+      wrap.append(el("dt", null, key), el("dd", null, value));
+      stats.append(wrap);
+    }
+    return version;
+  }
+
+  function showCard(card) {
+    state.current = card;
+    $("qrText").textContent = `${qrTextFor(card)}\n\n${card.link_text}`;
+    $("result").hidden = true;
+    $("resultPlaceholder").hidden = false;
+    $("resultPlaceholder").textContent = "Escanea el QR o usa «Leer sin QR» para ejecutar el lector.";
+    const version = drawQr(card);
+    $("cardSummary").textContent =
+      `${card.name} · ${card.card_bytes} B · ${card.auth_kind} · ${version ? `QR V${version}-L` : "link-only"} · ` +
+      `${card.elements_count} ELEMENTs · ${card.description}`;
+  }
+
+  function renderTrust(data) {
+    const banner = $("trustBanner");
+    banner.className = `banner trust-${data.trust}`;
+    banner.replaceChildren();
+    banner.append(
+      el("strong", null, data.label),
+      el("span", null, `Trust: ${data.trust} · card ${data.card_bytes} B${data.alg ? ` · ${data.alg}` : ""}`),
+    );
+  }
+
+  function renderResult(data) {
+    $("resultPlaceholder").hidden = true;
+    $("result").hidden = false;
+    renderTrust(data);
+    $("scanStatus").textContent = `Leído: ${data.trust.toUpperCase()} · ${data.label}`;
+    const warnings = $("warnings");
+    warnings.replaceChildren();
+    for (const warning of data.warnings || []) {
+      warnings.append(el("p", "warning", warning));
+    }
+    tableRows($("metaTable"), (data.metadata || []).map(([k, v]) => [k, v]));
+    tableRows(
+      $("elementsTable"),
+      (data.elements || []).map((row) => [row.name || row.node_id, { code: row.node_id }, row.value, row.value_type]),
+      ["Nombre", "Node", "Valor", "Tipo"],
+    );
+    const opaque = $("opaqueNote");
+    if (data.composition == null && data.opaque_bytes != null) {
+      opaque.hidden = false;
+      opaque.textContent = `Payload raw opaco: ${data.opaque_bytes} B (no es una composición nativa con bundle).`;
+    } else {
+      opaque.hidden = true;
+    }
+    $("rawJson").textContent = data.composition == null
+      ? "(sin composición)"
+      : JSON.stringify(data.composition, null, 2);
+    $("authDetails").textContent = JSON.stringify({
+      status: data.status,
+      issuer: data.issuer,
+      alg: data.alg,
+      post_quantum: data.post_quantum,
+      template: data.template,
+      bundle_version: data.bundle_version,
+      auth_details: data.auth_details,
+    }, null, 2);
+  }
+
+  function renderRefusal(message) {
+    $("resultPlaceholder").hidden = true;
+    $("result").hidden = false;
+    const banner = $("trustBanner");
+    banner.className = "banner trust-loud";
+    banner.replaceChildren();
+    banner.append(el("strong", null, "Tarjeta rechazada"), el("span", null, message));
+    $("warnings").replaceChildren();
+    tableRows($("metaTable"), []);
+    tableRows($("elementsTable"), [], ["Nombre", "Node", "Valor", "Tipo"]);
+    $("rawJson").textContent = "";
+    $("authDetails").textContent = "";
+    $("opaqueNote").hidden = true;
+  }
+
+  function handleScan(scannedText) {
+    const marker = "shc2:/";
+    const at = scannedText.indexOf(marker);
+    if (at < 0) {
+      $("scanStatus").textContent = "El texto escaneado no contiene shc2:/.";
+      return;
+    }
+    const text = scannedText.slice(at);
+    $("scanStatus").textContent =
+      `QR leído: ${text.length} caracteres. Enviando al lector…`;
+    postRead({ text }).catch((error) => {
+      $("scanStatus").textContent = `Error: ${error.message}`;
+    });
+  }
+
+  async function scanCanvas() {
+    const canvas = $("qrCanvas");
+    if (!canvas.width) return;
+    const ctx = canvas.getContext("2d");
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(image.data, image.width, image.height);
+    if (code && code.data) {
+      handleScan(code.data);
+    } else {
+      $("scanStatus").textContent = "No se pudo decodificar el QR renderizado. Prueba a subir una imagen o usar la cámara.";
+    }
+  }
+
+  async function scanFile(file) {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(image.data, image.width, image.height);
+    if (code && code.data) handleScan(code.data);
+    else $("scanStatus").textContent = "No se encontró un QR legible en la imagen.";
+  }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("scanStatus").textContent = "Este navegador no expone getUserMedia.";
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      state.cameraStream = stream;
+      const video = $("video");
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      $("cameraBtn").hidden = true;
+      $("stopCameraBtn").hidden = false;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      state.cameraTimer = setInterval(() => {
+        if (video.readyState < 2) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(image.data, image.width, image.height);
+        if (code && code.data) {
+          stopCamera();
+          handleScan(code.data);
+        }
+      }, 250);
+      $("scanStatus").textContent = "Cámara activa: apunta al QR.";
+    } catch (error) {
+      $("scanStatus").textContent = `No se pudo abrir la cámara: ${error.message}`;
+    }
+  }
+
+  function stopCamera() {
+    if (state.cameraTimer) clearInterval(state.cameraTimer);
+    state.cameraTimer = null;
+    if (state.cameraStream) {
+      for (const track of state.cameraStream.getTracks()) track.stop();
+    }
+    state.cameraStream = null;
+    $("video").hidden = true;
+    $("cameraBtn").hidden = false;
+    $("stopCameraBtn").hidden = true;
+  }
+
+  function wire() {
+    $("cardSelect").addEventListener("change", () => {
+      const card = state.cards.find((item) => item.id === $("cardSelect").value);
+      if (card) showCard(card);
+    });
+    $("scanCanvasBtn").addEventListener("click", scanCanvas);
+    $("readDirectBtn").addEventListener("click", () => {
+      if (!state.current) return;
+      $("scanStatus").textContent = "Enviando la tarjeta directamente al lector…";
+      postRead({ card_hex: state.current.card_hex }).catch((error) => {
+        $("scanStatus").textContent = `Error: ${error.message}`;
+      });
+    });
+    $("copyLinkBtn").addEventListener("click", async () => {
+      if (!state.current) return;
+      try {
+        await navigator.clipboard.writeText(state.current.link_text);
+        $("scanStatus").textContent = "Enlace copiado.";
+      } catch (error) {
+        $("scanStatus").textContent = `No se pudo copiar: ${error.message}`;
+      }
+    });
+    $("cameraBtn").addEventListener("click", startCamera);
+    $("stopCameraBtn").addEventListener("click", stopCamera);
+    $("fileInput").addEventListener("change", () => {
+      const file = $("fileInput").files && $("fileInput").files[0];
+      if (file) scanFile(file).catch((error) => {
+        $("scanStatus").textContent = `Error leyendo la imagen: ${error.message}`;
+      });
+    });
+  }
+
+  async function load() {
+    applyMode();
+    wire();
+    try {
+      const data = await getJson(STATIC_MODE ? "demo/cards.json" : "/api/cards");
+      state.cards = data.cards || [];
+      const select = $("cardSelect");
+      select.replaceChildren();
+      for (const card of state.cards) {
+        const option = document.createElement("option");
+        option.value = card.id;
+        option.textContent = `${card.name} · ${card.card_bytes} B`;
+        select.append(option);
+      }
+      if (!state.cards.length) {
+        $("cardSummary").textContent = "No hay tarjetas de demo.";
+        return;
+      }
+      select.value = state.cards[0].id;
+      showCard(state.cards[0]);
+      const hash = decodeURIComponent(location.hash || "");
+      if (hash.includes("shc2:/")) {
+        handleScan(hash);
+      }
+    } catch (error) {
+      $("cardSummary").textContent = `No se pudo cargar la lista de tarjetas: ${error.message}`;
+    }
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
