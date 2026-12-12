@@ -47,6 +47,10 @@ No hace falta GitHub Actions ni Python en Pages.
 | `vendor/jsQR.js` | jsQR 1.4.0 (Apache-2.0) |
 | `vendor/NOTICE.md` | Procedencia y licencias de las librerías QR |
 
+Las tarjetas nativas usan Brotli-11 + diccionario OPT. Esta demo no necesita el
+CLI `brotli`: las lecturas están precalculadas y el navegador solo muestra el
+resultado.
+
 ## Qué se puede hacer
 
 - Seleccionar una de las cinco tarjetas demo.
